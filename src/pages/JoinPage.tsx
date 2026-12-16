@@ -62,7 +62,7 @@ export default function JoinPage() {
   return (
     <>
       <SantaFlyby />
-      <div className="container-page flex min-h-screen items-center justify-center py-12">
+      <div className="container-page relative z-10 flex min-h-screen items-center justify-center py-12">
         <div className="w-full max-w-sm text-center">
           <div className="mx-auto relative h-28 w-28 overflow-hidden rounded-full bg-white/10 ring-2 ring-gold-400/40">
             {photo ? (

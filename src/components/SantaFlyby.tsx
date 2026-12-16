@@ -87,7 +87,7 @@ function SantaSleigh({ className }: { className?: string }) {
 
 export function SantaFlyby() {
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-16 z-0 overflow-hidden opacity-60">
+    <div className="pointer-events-none fixed inset-x-0 top-16 -z-10 overflow-hidden opacity-60">
       <motion.div
         className="w-[120px] sm:w-[180px]"
         initial={{ x: '-35vw' }}
