@@ -71,6 +71,11 @@ h1, h2, h3 {
   color: var(--accent);
 }
 
+.nav {
+  display: flex;
+  align-items: center;
+}
+
 .nav a {
   margin-left: 1.25rem;
   color: var(--muted);
@@ -614,13 +619,15 @@ h1, h2, h3 {
     top: 60px;
     left: 0;
     right: 0;
-    background: rgba(10, 10, 10, 0.95);
+    background: rgba(10, 10, 10, 0.96);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
     border-bottom: 1px solid var(--glass-border);
     padding: 1rem;
     flex-direction: column;
+    align-items: flex-start;
     gap: 0.75rem;
+    z-index: 20;
   }
 
   .nav.open {
