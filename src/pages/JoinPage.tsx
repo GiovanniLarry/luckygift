@@ -36,7 +36,22 @@ export default function JoinPage() {
   const onPhoto = (file: File | undefined) => {
     if (!file || !file.type.startsWith('image/')) return
     const reader = new FileReader()
-    reader.onload = () => setPhoto(String(reader.result))
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const max = 256
+        const scale = Math.min(1, max / Math.max(img.width, img.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(img.width * scale))
+        canvas.height = Math.max(1, Math.round(img.height * scale))
+        const ctx = canvas.getContext('2d')
+        if (!ctx) { setPhoto(String(reader.result)); return }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        try { setPhoto(canvas.toDataURL('image/jpeg', 0.82)) } catch { setPhoto(String(reader.result)) }
+      }
+      img.onerror = () => setPhoto(String(reader.result))
+      img.src = String(reader.result)
+    }
     reader.readAsDataURL(file)
   }
 
@@ -51,8 +66,12 @@ export default function JoinPage() {
     if (name.trim().length < 2) { setError('Please enter your name.'); return }
     if (phone.length !== 9) { setError('Enter a valid 9-digit number.'); return }
     const user = { name: name.trim(), phone: '+237' + phone, photo };
-    localStorage.setItem('luckygift_user', JSON.stringify(user));
-    sessionStorage.setItem('luckygift_join', JSON.stringify(user));
+    try { localStorage.setItem('luckygift_user', JSON.stringify(user)); } catch {
+      try { localStorage.setItem('luckygift_user', JSON.stringify({ ...user, photo: null })); } catch {}
+    }
+    try { sessionStorage.setItem('luckygift_join', JSON.stringify(user)); } catch {
+      try { sessionStorage.setItem('luckygift_join', JSON.stringify({ ...user, photo: null })); } catch {}
+    }
     setShowPopup(true)
     setTimeout(() => {
       nav('/london-eye')
