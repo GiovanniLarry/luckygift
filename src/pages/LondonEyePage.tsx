@@ -242,6 +242,8 @@ export default function LondonEyePage() {
     return () => clearInterval(id)
   }, [])
 
+  const initialCleanupDone = useRef(false)
+
   // Shared sync so all users see same seats/timer/result (Node API when available)
   useEffect(() => {
     let alive = true
@@ -249,8 +251,19 @@ export default function LondonEyePage() {
       try {
         const [users, state, ensuredAt] = await Promise.all([fetchSeatedUsers(), fetchDrawState(), sbEnsureDrawAt()])
         if (!alive) return
-        setSeatedUsers(users)
-        localStorage.setItem(SEATS_KEY, JSON.stringify(users))
+        let nextUsers = users
+        // On first load after refresh, don't keep the user sitting automatically
+        if (!initialCleanupDone.current) {
+          initialCleanupDone.current = true
+          const mine = users.find((u) => u.name === join.name && u.photo === join.photo)
+          if (mine) {
+            nextUsers = users.filter((u) => !(u.seat === mine.seat && u.name === mine.name))
+            setMySeat(null)
+            sbRemoveSeat(mine.seat, mine.name).catch(console.error)
+          }
+        }
+        setSeatedUsers(nextUsers)
+        localStorage.setItem(SEATS_KEY, JSON.stringify(nextUsers))
         if (ensuredAt) { setDrawAt(ensuredAt); localStorage.setItem(DRAW_AT_KEY, ensuredAt) }
         if (state.drawAt) { setDrawAt(state.drawAt); localStorage.setItem(DRAW_AT_KEY, state.drawAt) }
         if (state.result) {
@@ -267,7 +280,7 @@ export default function LondonEyePage() {
     load()
     const poll = window.setInterval(load, 4000)
     return () => { alive = false; window.clearInterval(poll) }
-  }, [])
+  }, [join.name, join.photo])
 
   const timeLeft = timeLeftParts(drawAt)
   const drawReached = timeLeft.total <= 0
@@ -431,9 +444,9 @@ export default function LondonEyePage() {
         )}
 
         <div className="mt-6 w-full max-w-[760px]">
-          <div className={`relative mx-auto w-full ${wheelGlow || phase === 'spinning_wheel' ? 'drop-shadow-[0_0_35px_rgba(240,180,41,0.45)]' : ''}`}>
+          <div className={`relative mx-auto w-full ${wheelGlow || phase === 'spinning_wheel' ? 'drop-shadow-[0_0_35px_rgba(240,180,41,0.45)]' : ''}`} style={{ aspectRatio: '800 / 760' }}>
             {/* Base structure */}
-            <svg viewBox="0 0 800 760" className="block h-auto w-full" aria-label="London Eye">
+            <svg viewBox="0 0 800 760" className="absolute inset-0 h-full w-full" aria-label="London Eye">
               <defs>
                 <linearGradient id="legA" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#e5ebef" />
@@ -462,10 +475,10 @@ export default function LondonEyePage() {
             </svg>
 
             <motion.div
-              className="absolute inset-0"
+              className="absolute inset-0 h-full w-full"
               animate={{ rotate: 360 }}
               transition={{ duration: phase === 'spinning_wheel' ? 8 : 45, repeat: Infinity, ease: 'linear' }}
-              style={{ transformOrigin: '50% 39.47%' }}
+              style={{ transformOrigin: '50% 39.4737%' }}
             >
               <Wheel seatedUsers={seatedUsers} winnerSeat={winnerSeat} glowing={wheelGlow || phase === 'spinning_wheel'} />
             </motion.div>
