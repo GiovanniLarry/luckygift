@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { fetchSeats, takeSeat, leaveSeat, fetchState, saveSharedState, subscribeSeats, subscribeState, isShared } from '@/lib/luckygiftStore'
 import { SantaFlyby } from '@/components/SantaFlyby'
 import { motion } from 'framer-motion'
 
@@ -226,7 +227,7 @@ export default function LondonEyePage() {
   const [seatedUsers, setSeatedUsers] = useState<SeatedUser[]>(() => loadSeated())
   const [mySeat, setMySeat] = useState<number | null>(null)
   const [fullMsg, setFullMsg] = useState<string | null>(null)
-  const [drawAt] = useState(() => getOrCreateDrawAt())
+  const [drawAt, setDrawAt] = useState<string>(() => getOrCreateDrawAt())
   const [now, setNow] = useState(Date.now())
   const [result, setResult] = useState<DrawResult | null>(() => loadResult())
   const [phase, setPhase] = useState<'waiting' | 'spinning_wheel' | 'winner_picked' | 'spinning_gift' | 'done'>(result ? 'done' : 'waiting')
@@ -240,7 +241,37 @@ export default function LondonEyePage() {
     return () => clearInterval(id)
   }, [])
 
-  const timeLeft = timeLeftParts(drawAt)
+  // Sync seats/state (shared when Supabase is configured, else local)
+  useEffect(() => {
+    let mounted = true
+    const load = async () => {
+      const [seats, st] = await Promise.all([fetchSeats(), fetchState()])
+      if (!mounted) return
+      setSeatedUsers(seats)
+      const mine = seats.find((u) => (((join as any).phone && (u as any).phone === (join as any).phone) || (u.name === join.name && u.photo === join.photo)))
+      setMySeat(mine?.seat ?? null)
+      if (st.draw_at) {
+        setDrawAt(st.draw_at)
+      } else if (isShared()) {
+        const d = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString()
+        setDrawAt(d)
+        await saveSharedState({ draw_at: d })
+      }
+      if (st.result) {
+        setResult(st.result)
+        setPhase('done')
+        setGiftHighlight(st.result.giftNumber)
+        setLiveWinnerSeat(st.result.winnerSeat)
+      }
+    }
+    load()
+    const unsubSeats = subscribeSeats((seats) => { if (mounted) { setSeatedUsers(seats); const mine = seats.find((u) => (((join as any).phone && (u as any).phone === (join as any).phone) || (u.name === join.name && u.photo === join.photo))); setMySeat(mine?.seat ?? null) } })
+    const unsubState = subscribeState((st) => { if (!mounted) return; if (st.draw_at) setDrawAt(st.draw_at); if (st.result) { setResult(st.result); setPhase('done'); setGiftHighlight(st.result.giftNumber); setLiveWinnerSeat(st.result.winnerSeat) } })
+    const poll = setInterval(load, 4000)
+    return () => { mounted = false; unsubSeats(); unsubState(); clearInterval(poll) }
+  }, [join.name, join.photo, (join as any).phone])
+
+  const timeLeft = useMemo(() => timeLeftParts(drawAt), [drawAt, now])
   const drawReached = timeLeft.total <= 0
 
   // Auto-run draw once when time reaches zero (if there are seated users and no result)
@@ -294,17 +325,16 @@ export default function LondonEyePage() {
     run()
   }, [drawReached, result, seatedUsers])
 
-  const handleSit = () => {
+  const handleSit = async () => {
     setFullMsg(null)
     if (mySeat !== null) {
       // stand up
-      const next = seatedUsers.filter((u) => !(u.seat === mySeat && u.name === join.name))
+      const next = await leaveSeat({ name: join.name, phone: (join as any).phone ?? null, seat: mySeat })
       setSeatedUsers(next)
-      saveSeated(next)
       setMySeat(null)
       return
     }
-    const existing = seatedUsers.find((u) => u.name === join.name && u.photo === join.photo)
+    const existing = seatedUsers.find((u) => u.name === join.name && ((join as any).phone ? (u as any).phone === (join as any).phone : u.photo === join.photo))
     if (existing) { setMySeat(existing.seat); return }
     const used = seatedUsers.map((u) => u.seat)
     if (used.length >= TOTAL_CAPSULES) {
@@ -312,9 +342,13 @@ export default function LondonEyePage() {
       return
     }
     const seat = pickSeat(used)
-    const next = [...seatedUsers, { name: join.name, photo: join.photo, seat }]
-    setSeatedUsers(next)
-    saveSeated(next)
+    const res = await takeSeat({ name: join.name, phone: (join as any).phone ?? null, photo: join.photo, seat })
+    if (!res.ok) {
+      setSeatedUsers(res.seats)
+      setFullMsg(res.reason === 'Seat taken' ? 'That seat was just taken. Please try again.' : (res.reason || 'Could not take seat.'))
+      return
+    }
+    setSeatedUsers(res.seats)
     setMySeat(seat)
   }
 
