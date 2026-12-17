@@ -242,8 +242,6 @@ export default function LondonEyePage() {
     return () => clearInterval(id)
   }, [])
 
-  const initialCleanupDone = useRef(false)
-
   // Shared sync so all users see same seats/timer/result (Node API when available)
   useEffect(() => {
     let alive = true
@@ -251,19 +249,11 @@ export default function LondonEyePage() {
       try {
         const [users, state, ensuredAt] = await Promise.all([fetchSeatedUsers(), fetchDrawState(), sbEnsureDrawAt()])
         if (!alive) return
-        let nextUsers = users
-        // On first load after refresh, don't keep the user sitting automatically
-        if (!initialCleanupDone.current) {
-          initialCleanupDone.current = true
-          const mine = users.find((u) => u.name === join.name && u.photo === join.photo)
-          if (mine) {
-            nextUsers = users.filter((u) => !(u.seat === mine.seat && u.name === mine.name))
-            setMySeat(null)
-            sbRemoveSeat(mine.seat, mine.name).catch(console.error)
-          }
-        }
-        setSeatedUsers(nextUsers)
-        localStorage.setItem(SEATS_KEY, JSON.stringify(nextUsers))
+        setSeatedUsers(users)
+        localStorage.setItem(SEATS_KEY, JSON.stringify(users))
+        // restore my seat if this user already has one (permanent seat)
+        const mine = users.find((u) => u.name === join.name && (join.photo ? u.photo === join.photo : true))
+        if (mine) setMySeat(mine.seat)
         if (ensuredAt) { setDrawAt(ensuredAt); localStorage.setItem(DRAW_AT_KEY, ensuredAt) }
         if (state.drawAt) { setDrawAt(state.drawAt); localStorage.setItem(DRAW_AT_KEY, state.drawAt) }
         if (state.result) {
@@ -474,14 +464,16 @@ export default function LondonEyePage() {
               <circle cx="400" cy="300" r="42" fill="#cfd9e1" stroke="#eef3f6" strokeWidth="6" />
             </svg>
 
-            <motion.div
+            <div
               className="absolute inset-0 h-full w-full"
-              animate={{ rotate: 360 }}
-              transition={{ duration: phase === 'spinning_wheel' ? 8 : 45, repeat: Infinity, ease: 'linear' }}
-              style={{ transformOrigin: '50% 39.4737%' }}
+              style={{
+                transformOrigin: '50% 39.4737%',
+                animation: `wheel-spin ${phase === 'spinning_wheel' ? 8 : 45}s linear infinite`,
+                willChange: 'transform',
+              }}
             >
               <Wheel seatedUsers={seatedUsers} winnerSeat={winnerSeat} glowing={wheelGlow || phase === 'spinning_wheel'} />
-            </motion.div>
+            </div>
 
             <svg viewBox="0 0 800 760" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
               <defs>
