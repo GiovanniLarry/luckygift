@@ -444,9 +444,9 @@ export default function LondonEyePage() {
         )}
 
         <div className="mt-6 w-full max-w-[760px]">
-          <div className={`relative mx-auto w-full ${wheelGlow || phase === 'spinning_wheel' ? 'drop-shadow-[0_0_35px_rgba(240,180,41,0.45)]' : ''}`} style={{ aspectRatio: '800 / 760' }}>
+          <div className={`relative mx-auto w-full ${wheelGlow || phase === 'spinning_wheel' ? 'drop-shadow-[0_0_35px_rgba(240,180,41,0.45)]' : ''}`}>
             {/* Base structure */}
-            <svg viewBox="0 0 800 760" className="absolute inset-0 h-full w-full" aria-label="London Eye">
+            <svg viewBox="0 0 800 760" className="block h-auto w-full" aria-label="London Eye">
               <defs>
                 <linearGradient id="legA" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#e5ebef" />
