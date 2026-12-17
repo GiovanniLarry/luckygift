@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Camera, User, ArrowRight, CheckCircle2 } from 'lucide-react'
 import { SantaFlyby } from '@/components/SantaFlyby'
+import { isSupabaseConfigured } from '@/lib/supabase'
+import { fetchSeatedUsers } from '@/lib/sharedStore'
 
 const SEATS_KEY = 'luckygift_seated_users'
 const TOTAL_SEATS = 24
@@ -25,7 +27,21 @@ export default function JoinPage() {
   const [photo, setPhoto] = useState<string | null>(saved?.photo || null)
   const [error, setError] = useState<string | null>(null)
   const [showPopup, setShowPopup] = useState(false)
-  const [taken] = useState(() => getTakenSeats())
+  const [taken, setTaken] = useState(() => getTakenSeats())
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return
+    let alive = true
+    const load = async () => {
+      try {
+        const users = await fetchSeatedUsers()
+        if (alive) setTaken(users.length)
+      } catch (e) { console.error(e) }
+    }
+    load()
+    const id = setInterval(load, 4000)
+    return () => { alive = false; clearInterval(id) }
+  }, [])
 
   const full = taken >= TOTAL_SEATS
   const chance = useMemo(() => {
