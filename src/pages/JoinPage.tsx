@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Camera, User, ArrowRight, CheckCircle2 } from 'lucide-react'
 import { SantaFlyby } from '@/components/SantaFlyby'
-import { isSupabaseConfigured } from '@/lib/supabase'
 import { fetchSeatedUsers } from '@/lib/sharedStore'
 
 const SEATS_KEY = 'luckygift_seated_users'
@@ -30,13 +29,12 @@ export default function JoinPage() {
   const [taken, setTaken] = useState(() => getTakenSeats())
 
   useEffect(() => {
-    if (!isSupabaseConfigured) return
     let alive = true
     const load = async () => {
       try {
         const users = await fetchSeatedUsers()
         if (alive) setTaken(users.length)
-      } catch (e) { console.error(e) }
+      } catch (e) { /* local fallback handled in store */ }
     }
     load()
     const id = setInterval(load, 4000)

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SantaFlyby } from '@/components/SantaFlyby'
 import { motion } from 'framer-motion'
-import { isSupabaseConfigured } from '@/lib/supabase'
 import { fetchSeatedUsers, saveSeatedUser as sbSaveSeat, removeSeatedUser as sbRemoveSeat, fetchDrawState, ensureDrawAt as sbEnsureDrawAt, saveDrawResult as sbSaveResult } from '@/lib/sharedStore'
 
 type JoinData = { name: string; photo: string | null }
@@ -81,7 +80,7 @@ function loadResult(): DrawResult | null {
 
 function saveResult(r: DrawResult) {
   localStorage.setItem(DRAW_RESULT_KEY, JSON.stringify(r))
-  if (isSupabaseConfigured) { sbSaveResult(r).catch(console.error) }
+  sbSaveResult(r).catch(console.error)
 }
 
 function timeLeftParts(targetIso: string) {
@@ -243,9 +242,8 @@ export default function LondonEyePage() {
     return () => clearInterval(id)
   }, [])
 
-  // Shared sync so all users see same seats/timer/result (when Supabase is configured)
+  // Shared sync so all users see same seats/timer/result (Node API when available)
   useEffect(() => {
-    if (!isSupabaseConfigured) return
     let alive = true
     const load = async () => {
       try {
@@ -332,7 +330,7 @@ export default function LondonEyePage() {
       const next = seatedUsers.filter((u) => !(u.seat === mySeat && u.name === join.name))
       setSeatedUsers(next)
       saveSeated(next)
-      if (isSupabaseConfigured) { try { await sbRemoveSeat(mySeat, join.name) } catch (e) { console.error(e) } }
+      try { await sbRemoveSeat(mySeat, join.name) } catch (e) { console.error(e) }
       setMySeat(null)
       return
     }
@@ -348,7 +346,7 @@ export default function LondonEyePage() {
     const next = [...seatedUsers, newUser]
     setSeatedUsers(next)
     saveSeated(next)
-    if (isSupabaseConfigured) { try { await sbSaveSeat(newUser) } catch (e) { console.error(e) } }
+    try { await sbSaveSeat(newUser) } catch (e) { console.error(e) }
     setMySeat(seat)
   }
 
